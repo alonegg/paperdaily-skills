@@ -283,7 +283,7 @@ _TOOLS: list[dict[str, Any]] = [
         "paperdaily_search_authors",
         "GET",
         "/api/v1/authors",
-        description="Search authors by name (case-sensitive substring). Sorted by paper count desc.",
+        description="Search authors by name (case-insensitive) or exact ORCID. ORCID searches preserve all identity candidates.",
         query_params=("q", "limit"),
         schema={
             "type": "object",
@@ -311,7 +311,7 @@ _TOOLS: list[dict[str, Any]] = [
         "paperdaily_get_author_by_orcid",
         "GET",
         "/api/v1/authors/by-orcid/{orcid}",
-        description="Look up an author by ORCID (bare or URL form).",
+        description="Look up one author by ORCID (bare or URL form). Ambiguous identities return 409; search with the same ORCID to inspect all candidates.",
         path_params=("orcid",),
         schema={
             "type": "object",

@@ -1459,7 +1459,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--doi", help="single-paper mode: fetch this DOI")
     ap.add_argument("--arxiv", help="single-paper mode: fetch this arXiv id")
     ap.add_argument("--out", required=True, help="output directory for PDFs")
-    ap.add_argument("--report", help="report jsonl path (default <out>/../fetch_report.jsonl)")
+    ap.add_argument("--report", help="append-only report jsonl path (default <out>/../fetch_report.jsonl)")
     ap.add_argument("--email", help="polite email for Unpaywall/Crossref (or env UNPAYWALL_EMAIL)")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="per-request timeout seconds")
     ap.add_argument("--throttle", type=float, default=DEFAULT_THROTTLE,
@@ -1571,7 +1571,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     # instead of reporting the error.
     pool_cm = (ThreadPoolExecutor(max_workers=jobs) if jobs > 1
                else contextlib.nullcontext(None))
-    with open(report_path, "w", encoding="utf-8") as rep, pool_cm as pool:
+    with open(report_path, "a", encoding="utf-8") as rep, pool_cm as pool:
         items = list(enumerate(papers, 1))
         results = pool.map(_run, items) if pool else (_run(x) for x in items)
         for rec, paper in results:

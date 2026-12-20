@@ -77,14 +77,14 @@
 
 ## 4. 回传协议（深读产物上传）——0.8.0 定稿
 
-- `POST /api/v1/me/reading-sessions`（`write:reading`）。payload：`{title, provenance{kind, skill_ver, model, taxonomy, worklist_fingerprint}, papers:[{paper_id, depth:'fulltext'|'abstract-only', note_md}], claims:[{claim, status:'supported'|'weak'|'contested'|'gap', evidence:[{paper_id, location, quote}], note}], report_md?, overview_md?, task_id?}`（`task_id` 为 A1 新增可选项：任务完结回链，语义见 §5）。
+- `POST /api/v1/me/reading-sessions`（`write:reading`）。payload：`{title, provenance{kind, skill_ver, model, taxonomy, worklist_fingerprint}, papers:[{paper_id, depth:'fulltext'|'abstract-only'|'selected-passages', note_md}], claims:[{claim, status:'supported'|'weak'|'contested'|'gap', evidence:[{paper_id, location, quote}], note}], report_md?, overview_md?, task_id?}`（`task_id` 为 A1 新增可选项：任务完结回链，语义见 §5）。
 - **幂等**：`worklist_fingerprint`（worklist.jsonl 按行 strip 后 `join('\n')` 的 sha256）唯一键；重复上传返回既有 session——**200 + `deduplicated: true`**（首传 201）。
 - **禁止件（硬性）**：PDF/任何二进制/base64 内嵌 —— 服务端拒收；原文永留本地（版权红线）。引文以短句为限。
 - **上限（定稿）**：papers ≤100 / 单篇 note_md ≤64KB / claims ≤200 / **单条 claim 的 evidence ≤20 条**（v0.8.5 收紧，见下）/ report_md ≤2MB / 单条 evidence.quote ≤500 字符；整个请求体 ≤12MiB；超限 413/422。
   > **v0.8.5 破坏性收紧（唯一一处）**：`claims[].evidence` 此前无条数上限。这是 payload 里唯一无界的列表，配合当时只看 `Content-Length` 的请求体门（chunked 请求可绕过，且服务端在鉴权前就把 body 读进内存）构成鉴权前的内存耗尽面。超过 20 条现在 422。真实深读的页码锚点式证据远低于此，实践中不会碰到；碰到了就是该拆成多条 claim。
 - **共享不是上传的一部分**：上传只入库，`visibility` 恒为 `private`。对外可见是**用户**在 web 端的独立动作，且从 v0.8.5 起需**管理员审核放行**（见 §7.5）。agent 不得代替用户申请公开。
 - **回读**：`GET /api/v1/me/reading-sessions`、`GET /api/v1/me/reading-sessions/{id}`（`read:reading`）；web 回看 `https://www.paperdaily.org/workbench?tab=reading&s=<id>`。
-- **质量语义**：服务端不做真伪裁决，也不颁发语义 verified 标记。schema 合法的上传可存；积分门要求至少一份笔记、一条 claim，且每条非 gap claim 都有证据。deep 0.7.0 的本地 `upload_session.py` 额外校验选入覆盖、来源哈希、实际阅读记录和 claim 锚点；通过只说明结构一致，不证明蕴含或研究真实性。
+- **质量语义**：服务端不做真伪裁决，也不颁发语义 verified 标记。schema 合法的上传可存；积分门要求至少一份笔记、一条 claim，且每条非 gap claim 都有证据。选段阅读 `selected-passages` 保留页码或章节锚点，不计入全文阅读数。deep 0.8.4 的本地 `upload_session.py` 额外校验选入覆盖、来源哈希、实际阅读记录和 claim 锚点；通过只说明结构一致，不证明蕴含或研究真实性。
 - 上传是**用户显式同意后的独立动作**——skill 不得静默上传（见 SKILL_SPEC 同意点条款）。
 
 ### 4.1 不可变修订（新增能力，先探测部署支持）
@@ -99,6 +99,13 @@
   首传的 `deduplicated=true` 只意味着找到既有记录，绝不证明修改已保存；
   客户端须回读比较内容（需 read:reading）或声明未核验。
 - 本地上传收据绑定服务 origin、session id 与 artifact hash，不能跨服务器复用。
+
+### 4.2 撤回、修订替换与问题写入（2026-11-18，先探测部署支持）
+
+- `DELETE /me/reading-sessions/{session_id}`（`write:reading`）：删该 session 所在修订链的全部修订，204；不存在/非本人/已删 404。不可恢复，须用户明确确认。
+- 修订 payload 可带 `supersede: true`：同事务删同根早期 `private` + 审核态 `none` 的修订，响应 `superseded_ids`；幂等命中零删除。响应无该键 = 服务端不支持。
+- `POST /me/questions`（`write:reading`）`{question, client_ref?, status?}`：建 `origin=manual` 问题（201，`status` 为 `open` 默认或 `watching`），同文已存在则 200 原样返回、不改状态；`client_ref` 不保存。`PATCH /me/questions/{id}`：改文本或 `open`/`watching`/`closed`，只限 manual（否则 409），转移同网页状态机（`closed→watching` 须先重开）。`watching` 即请主站问题值班跟踪；值班只对有雷达权益的账号运行，须在用户明确要求跟踪时才设置。
+- 委托 key（Connect）在这三项上得 403 `delegated operation denied` 说明授权早于该能力，需要用户重新连接。
 
 ## 5. 任务协议（agent 收件箱）——A1 定稿
 

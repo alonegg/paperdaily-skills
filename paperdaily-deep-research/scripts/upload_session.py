@@ -45,7 +45,7 @@ MAX_REPORT_BYTES = 2 * 1024 * 1024
 MAX_QUOTE_CHARS = 500
 CLAIM_STATUSES = ("supported", "weak", "contested", "gap")
 
-SKILL_VER_FALLBACK = "0.7.0"
+SKILL_VER_FALLBACK = "0.8.4"
 DEFAULT_TIMEOUT = 60
 MAX_POST_ATTEMPTS = 3  # AGENT_PROTOCOL §6: backoff-retry cap
 
@@ -72,14 +72,6 @@ def _skill_ver() -> str:
         if m:
             return m.group(1)
     return SKILL_VER_FALLBACK
-
-
-def _model_from_env() -> Optional[str]:
-    for var in ("PD_MODEL", "ANTHROPIC_MODEL", "CLAUDE_MODEL"):
-        val = os.environ.get(var)
-        if val:
-            return val
-    return None
 
 
 def _worklist_fingerprint(path: str) -> str:
@@ -389,10 +381,12 @@ def build_payload(
         "taxonomy": taxonomy or meta.get("taxonomy") or "",
         "worklist_fingerprint": _worklist_fingerprint(worklist_path),
     }
-    # provenance.model is required server-side (min_length=1) and by
-    # SKILL_SPEC rule 3; "unknown" is the honest default when no model env
-    # var (PD_MODEL / ANTHROPIC_MODEL / CLAUDE_MODEL) is set.
-    provenance["model"] = _model_from_env() or "unknown"
+    # A session can be synthesized by a different model from its readers.
+    models = coverage["reading_models"]
+    model = (os.environ.get("PD_MODEL") or (models[0] if len(models) == 1 else "")).strip()
+    if not model or model.lower() == "unknown" or len(model) > 128 or "\x00" in model:
+        return None, ["set PD_MODEL to the actual synthesis model (1..128 characters)"]
+    provenance["model"] = model
 
     payload: Dict[str, Any] = {
         "title": (title or _default_title(session_dir, report_md, meta)).strip(),
@@ -498,15 +492,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         payload["task_id"] = task_id
 
     n_full = sum(1 for p in payload["papers"] if p["depth"] == "fulltext")
-    n_abs = len(payload["papers"]) - n_full
+    n_selected = sum(p["depth"] == "selected-passages" for p in payload["papers"])
+    n_abs = len(payload["papers"]) - n_full - n_selected
     by_status: Dict[str, int] = {}
     for c in payload["claims"]:
         by_status[c["status"]] = by_status.get(c["status"], 0) + 1
     sys.stderr.write(
-        "phase gate OK: %d papers (%d fulltext / %d abstract-only), %d claims (%s), report %.1f KB\n"
+        "phase gate OK: %d papers (%d fulltext / %d selected-passages / %d abstract-only), %d claims (%s), report %.1f KB\n"
         % (
             len(payload["papers"]),
             n_full,
+            n_selected,
             n_abs,
             len(payload["claims"]),
             ", ".join("%s=%d" % kv for kv in sorted(by_status.items())) or "none",

@@ -204,7 +204,14 @@ def check_taxonomy(
         if parent is not None and (not isinstance(parent, str) or not parent.strip()):
             errors.append("节点 %s 的 parent 既不是 null 也不是非空字符串" % nid)
             parent = None
+        scope = node.get("scope", "in-scope")
+        reason = node.get("scope_reason")
+        if scope not in ("in-scope", "out-of-scope"):
+            errors.append("节点 %s 的 scope 无效" % nid)
+        if scope == "out-of-scope" and (not isinstance(reason, str) or not reason.strip()):
+            errors.append("范围外节点 %s 需要填写 scope_reason" % nid)
         index[nid] = {
+            **({"scope": scope, "scope_reason": reason} if scope == "out-of-scope" else {}),
             "id": nid,
             "title": title if isinstance(title, str) else "",
             "description": desc if isinstance(desc, str) else "",
@@ -449,6 +456,10 @@ def check_nodes_populated(
     for nid, node in sorted(node_index.items()):
         total_here = subtree_counts.get(nid, 0)
         primary_here = subtree_primary.get(nid, 0)
+        if node.get("scope") == "out-of-scope":
+            if total_here:
+                errors.append("范围外节点 %s 的子树仍有论文，请核对路由" % nid)
+            continue
         if node["role"] == "analytical":
             if total_here == 0:
                 errors.append(
@@ -570,7 +581,8 @@ def format_report(report: Dict[str, Any], *, show_nodes: bool = True) -> str:
                     report["primary_counts"].get(nid, 0),
                     report["node_counts"].get(nid, 0),
                     sub,
-                    node["title"],
+                    node["title"] + ("（范围外：%s）" % node.get("scope_reason")
+                                     if node.get("scope") == "out-of-scope" else ""),
                 )
             )
     if report["unrouted"]:

@@ -6,7 +6,7 @@
 | Skill | 版本 | 用途 |
 |---|---|---|
 | [paperdaily](paperdaily/SKILL.md) | 0.4.1 | 标识符/标题/方向检索、作者消歧、学科近期论文、题录匹配与 watchlist |
-| [paperdaily-deep-research](paperdaily-deep-research/SKILL.md) | 0.8.0 | 检索、结构化筛选、全文获取、真实阅读记录、证据综合与可选上传/修订 |
+| [paperdaily-deep-research](paperdaily-deep-research/SKILL.md) | 0.8.4 | 检索、结构化筛选、全文获取、真实阅读记录、证据综合与可选上传/修订 |
 
 本次更新：统一有状态节流和 HTTP 错误处理；默认不调用 `/ask`；日期/scope 覆盖所有扩展通道；
 批量详情与 canonical/group 去重；每个选入 ID 有笔记或明确跳过；来源哈希和锚点校验；

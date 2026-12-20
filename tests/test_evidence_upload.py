@@ -87,6 +87,55 @@ class EvidenceUpload(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(payload["papers"][0]["depth"], "fulltext")
 
+    def selected_passages(self):
+        self.manifest["papers"][0].update(
+            depth="selected-passages", reading_complete=False, pages_read=[2]
+        )
+        (self.root / "notes" / "EX1.md").write_text(
+            "**paper_id**: EX1\n**depth**: selected-passages\nSynthetic passage."
+        )
+
+    def test_passage_keeps_page_and_manifest_model(self):
+        self.selected_passages()
+        with patch.dict(os.environ, {}, clear=True):
+            payload, problems = self.build()
+        self.assertEqual(problems, [])
+        self.assertEqual(payload["papers"][0]["depth"], "selected-passages")
+        self.assertEqual(payload["claims"][0]["evidence"][0]["location"], "p.2")
+        self.assertEqual(payload["provenance"]["model"], "test-fixture")
+        self.assertNotIn("source.pdf", json.dumps(payload))
+        with patch.dict(os.environ, {"PD_MODEL": "synthesis-fixture"}):
+            self.assertEqual(self.build()[0]["provenance"]["model"], "synthesis-fixture")
+
+    def test_passage_rejects_unread_page_range(self):
+        self.selected_passages()
+        rec = self.manifest["papers"][0]
+        rec["anchors"][0]["location"] = self.claim["evidence"][0]["location"] = "pp.1-2"
+        self.rejected("was not read")
+
+    def test_passage_cannot_claim_complete_or_abstract(self):
+        self.selected_passages()
+        rec = self.manifest["papers"][0]
+        rec["reading_complete"] = True
+        self.rejected("reading_complete=false")
+        rec["reading_complete"] = False
+        rec["source"]["carrier"] = "abstract"
+        self.rejected("original text")
+
+    def test_unknown_not_uploaded(self):
+        self.manifest["papers"][0]["model"] = "unknown"
+        self.rejected("requires a model")
+
+    def test_fetch_report_survives_subsequent_run(self):
+        import fetch_fulltext
+
+        self.write("fetch_report.jsonl", {"id": "EX0", "status": "ok"})
+        with patch.object(fetch_fulltext, "fetch_one", return_value={"id": "EX1", "status": "already"}):
+            with contextlib.redirect_stderr(io.StringIO()):
+                fetch_fulltext.main(["--arxiv", "2012.10077", "--out", str(self.root / "pdfs")])
+        rows = (self.root / "fetch_report.jsonl").read_text().splitlines()
+        self.assertEqual([json.loads(line)["id"] for line in rows], ["EX0", "EX1"])
+
     def test_missing_selected_note(self):
         (self.root / "worklist.jsonl").write_text('{"id":"EX1"}\n{"id":"EX2"}\n')
         self.rejected("neither note nor skip")

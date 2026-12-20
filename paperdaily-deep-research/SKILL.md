@@ -11,7 +11,7 @@ description: >-
 
 # PaperDaily 深度研究
 
-- **skill_ver**: `0.8.2`
+- **skill_ver**: `0.8.4`
 - **协议**: AGENT_PROTOCOL v1
 - **基本 scope**: `read:paper`；可选 inbox/成果回读 `read:reading`，领取/上传/修订
   `write:reading`，显式服务端综合 `synth:ask`。
@@ -54,7 +54,7 @@ scripts/pd_worklist.sh --paper arxiv:2201.11903 --citation-neighborhood --out pd
   `worklist.jsonl` 保留 canonical、group、DOI/arXiv 与来源 ID，按强身份去重，不按标题硬合并。
 - `worklist.meta.json` 记录请求、时间口径、coverage、失败和追加历史；`--append` 合并，
   `--replace` 明确替换检索清单，默认不覆盖。重新筛选后须更新 downstream 工件，旧笔记不会自动变正确。
-- 默认没有 `/ask` 开销；需要时才 `--synth`，写入 `synthesis-background.json`，仅作背景。
+- 默认没有 `/ask` 开销；需要时才 `--synth`，写入 `synthesis-background.json`，仅作背景。综合请求声明 `generated` 并以用户的检索词作 `title`，PaperDaily 提问历史显示该标题（带「Agent」签），首页「你上次的问题」不取它。
 - 题录匹配、段落补引、共被引/共同参考、期刊查询均可用 `scripts/pd.py bibliography …`；
   参数见 `--help` 与 AGENT_PROTOCOL。保留 partial/coverage，不把推荐当成引用支持。
 
@@ -62,7 +62,8 @@ scripts/pd_worklist.sh --paper arxiv:2201.11903 --citation-neighborhood --out pd
 `routing.jsonl`，运行 `scripts/pd_route_check.py --help` 指示的校验。
 按研究轴、年份、方法与反例筛选 `worklist.selected.jsonl`、`routing.selected.jsonl`，
 记录 `decisions.md`。选择清单必须是已检索池的子集，新增外部材料登记在 `external_sources.jsonl`。
-对筛选后清单重新校验，要求 coverage=1 且无孤儿 analytical 节点。
+对筛选后清单重新校验，要求 coverage=1 且范围内无孤儿 analytical 节点。
+有意排除的空章节在节点填写 `scope: "out-of-scope"` 和非空 `scope_reason`。
 
 排名与模型抽取只能辅助组织，相关性由标题、摘要和研究内容确定。字段缺失表示未知，
 不同抽取 schema 的覆盖不适合作为跨年份研究趋势。
@@ -77,7 +78,7 @@ python3 scripts/fetch_fulltext.py --worklist pd-research/example/worklist.select
 机构直连与用户浏览器只在已确认的授权范围内开启。登录、验证码由用户处理，
 `blocked` 表示验证阻断，`denied` 表示明确拒绝，`partial` 表示片段；三者不能混写。
 
-下载账本只证明取得材料，**不证明读过**。完整 PDF、HTML、保留定位的解析全文均可使用；
+`fetch_report.jsonl` 和 `browser_fetch_report.jsonl` 续跑时保留旧记录，按行追加。下载账本只证明取得材料，**不证明读过**。完整 PDF、HTML、保留定位的解析全文均可使用；
 读的是另一个版本时记录 version 与目标版本的关系，不能混用页码/样本量/表号。
 没有全文可据实际摘要写 abstract-only 笔记，或显式跳过并说明原因。
 
@@ -91,8 +92,8 @@ python3 scripts/fetch_fulltext.py --worklist pd-research/example/worklist.select
 每篇记录到 `reading_manifest.json`：材料相对路径、SHA256、载体、版本、实际阅读深度、
 模型、时间及真实位置锚点；格式见 [证据契约](references/evidence-contract.md)。
 全文标记必须有完整材料与实际完成阅读记录；PDF 记录全部已读物理页。
-只读片段就保留局部笔记，不能标成全文；需要上传时只使用实际读过的摘要并标 abstract-only，
-或显式跳过该篇。不要把局部全文成果错误降称摘要证据。
+阅读正文选段时用 `selected-passages`，保留实际读过的页码及对应锚点。只读摘要时用 `abstract-only`。
+合成模型和阅读模型不同，或涉及多个阅读模型时，上传前用 `PD_MODEL` 指明实际合成模型。
 
 按 [综合模板](references/synthesis-templates.md) 生成对比、时间线、分类、分歧/缺口和
 `synthesis/claims.jsonl`，最后形成 `report.md`。每条非 gap claim 必须链接到已读来源和
@@ -105,7 +106,7 @@ python3 scripts/upload_session.py --dir pd-research/example --dry-run
 
 证据校验检查 ID、覆盖、源文件哈希、阅读记录及 claim-anchor 一致性，**不证明蕴含、
 研究真实性或专家审稿质量**。自己回看关键原文；报告列出检索范围、选入数、全文实读数、
-摘要数、跳过数、失败和局限。访问失败或不足以支持研究问题时明确交付为阶段性结果。
+选段数、摘要数、跳过数、失败和局限。访问失败或不足以支持研究问题时明确交付为阶段性结果。
 
 ## 4. 可选上传与修订
 

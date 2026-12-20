@@ -282,6 +282,8 @@ curl -X POST https://www.paperdaily.org/api/v1/ask \
 
 返回 `answer` 文本 + `cited_paper_ids` 引用列表 + `trace` 调试日志（每步 `name`/`args`/`result_summary`）。**单次响应 30-100 秒**，记得调大 client timeout。需要 `synth:ask` scope（默认不开，建表时手动勾）。
 
+`question` 若不是用户的原话、而是你的程序代写给模型的指令（例如把一批论文 id 拼成「只读这些论文并总结」），请同时传 `"generated": true` 和一个给人看的 `"title"`（≤200 字，通常就是用户输入的检索词）。这一问会照常进入该账户的问答历史，但显示为 `title` 并带「Agent」签，原指令收起；研读台首页「你上次的问题」不取这类记录。两个字段只用于显示，不影响回答、积分和缓存。
+
 ### 综合提问的 SSE 流式响应
 
 需要逐步接收进度和正文时，显式开启 `stream=true`；不传或设为 false 仍返回原 JSON。

@@ -456,7 +456,19 @@ def author(client: Client, args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def synthesize(client: Client, rows: list[dict[str, Any]]) -> Any:
+def synthesis_title(args: argparse.Namespace) -> str | None:
+    """What the user asked for, in their own words, for their PaperDaily ask history."""
+    words = " ".join(getattr(args, "target", None) or getattr(args, "name", None) or []).strip()
+    if not words and getattr(args, "author_id", None):
+        words = "author " + args.author_id
+    if not words and getattr(args, "orcid", None):
+        words = "ORCID " + args.orcid
+    if not words and getattr(args, "paper", None):
+        words = "seed: " + ", ".join(args.paper[:3])
+    return " ".join(words.split())[:200] or None
+
+
+def synthesize(client: Client, rows: list[dict[str, Any]], title: str | None = None) -> Any:
     ids = [str(r["id"]) for r in rows[:15]]
     if not ids:
         return None
@@ -469,6 +481,10 @@ def synthesize(client: Client, rows: list[dict[str, Any]]) -> Any:
             "abstract/extraction evidence from actual full-text reading. "
             "Do not infer relevance or support from ranking scores." % json.dumps(ids),
             "max_iters": 3,
+            # The question above is our prompt, not the user's: PaperDaily shows `title` in the
+            # user's ask history and keeps this row off the home page's "your last question".
+            "generated": True,
+            **({"title": title} if title else {}),
         },
     )
 
@@ -595,7 +611,7 @@ def worklist(client: Client, args: argparse.Namespace) -> dict[str, Any]:
         ]
     if args.synth and not args.no_synth:
         try:
-            synthesis = synthesize(client, rows)
+            synthesis = synthesize(client, rows, synthesis_title(args))
             write_json(out / "synthesis-background.json", synthesis)
         except ApiError as exc:
             result["errors"].append("optional synthesis failed: " + str(exc))
@@ -651,7 +667,7 @@ def dispatch(command: str, args: argparse.Namespace, client: Client) -> Any:
         ):
             if result.get("status") == "complete":
                 try:
-                    result["synthesis"] = synthesize(client, result["items"])
+                    result["synthesis"] = synthesize(client, result["items"], synthesis_title(args))
                 except ApiError as exc:
                     result["errors"].append("optional synthesis failed: " + str(exc))
                     result["status"] = "partial"

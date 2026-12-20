@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+PAGE_ANCHOR = re.compile(r"\bp(?:p|ages?)?\.?\s*(\d+)(?:\s*[-–—]\s*(\d+))?", re.I)
 FULLTEXT = frozenset(("binary-pdf", "html-fulltext", "parsed-fulltext"))
 
 
@@ -115,6 +116,8 @@ def validate_session(
         problems.append("paper is both read and skipped: %s" % pid)
     updated = []
     fulltext_ids: set[str] = set()
+    selected_passages: set[str] = set()
+    reading_models: set[str] = set()
     anchors: dict[str, set[tuple[str, str]]] = {}
     for paper in papers:
         pid = paper["paper_id"]
@@ -123,7 +126,7 @@ def validate_session(
             problems.append("note has no reading manifest entry: %s" % pid)
             continue
         depth = record.get("depth")
-        if depth not in ("fulltext", "abstract-only"):
+        if depth not in ("fulltext", "abstract-only", "selected-passages"):
             problems.append("invalid reading depth: %s" % pid)
             continue
         if not all(record.get(k) for k in ("model", "created_at")):
@@ -132,8 +135,16 @@ def validate_session(
             created = datetime.fromisoformat(
                 str(record.get("created_at", "")).replace("Z", "+00:00")
             )
-            if created.tzinfo is None or not isinstance(record.get("model"), str):
+            model = record.get("model")
+            if (
+                created.tzinfo is None
+                or not isinstance(model, str)
+                or model.strip().lower() in {"", "unknown"}
+                or len(model.strip()) > 128
+                or "\x00" in model
+            ):
                 raise ValueError("timezone/model required")
+            reading_models.add(model.strip())
         except ValueError:
             problems.append(
                 "reading entry requires a model and timezone-aware ISO timestamp: %s" % pid
@@ -150,9 +161,20 @@ def validate_session(
             digest = hasher.hexdigest()
             if digest != source.get("sha256"):
                 problems.append("source hash mismatch: %s" % pid)
+        declared = re.search(
+            r"\*\*depth\*\*\s*[:：]\s*['\x60]?([\w-]+)", paper.get("note_md", ""), re.I
+        )
+        if declared and declared[1].lower() != depth:
+            problems.append("note depth contradicts the reading manifest: %s" % pid)
+        if depth == "selected-passages":
+            selected_passages.add(pid)
+            if source.get("carrier") not in FULLTEXT or record.get("reading_complete") is not False:
+                problems.append(
+                    "selected-passages requires an original text and reading_complete=false: %s" % pid
+                )
+        if depth == "abstract-only" and source.get("carrier") != "abstract":
+            problems.append("abstract-only requires an abstract carrier: %s" % pid)
         if depth == "fulltext":
-            if re.search(r"\*\*depth\*\*\s*:\s*abstract-only", paper.get("note_md", ""), re.I):
-                problems.append("note depth contradicts the reading manifest: %s" % pid)
             if source.get("carrier") not in FULLTEXT or source.get("partial"):
                 problems.append("fulltext requires a complete fulltext carrier: %s" % pid)
             if record.get("reading_complete") is not True:
@@ -188,20 +210,33 @@ def validate_session(
             ):
                 problems.append("anchor requires location and quote: %s" % pid)
                 continue
-            if depth == "abstract-only" and re.search(r"\bp(?:age)?\.?\s*\d+", location, re.I):
+            if depth == "abstract-only" and PAGE_ANCHOR.search(location):
                 problems.append("abstract-only source cannot assert PDF page anchors: %s" % pid)
-            if depth == "fulltext" and source.get("carrier") == "binary-pdf":
+            if depth in ("fulltext", "selected-passages") and source.get("carrier") == "binary-pdf":
                 pages = record.get("pages_read", [])
                 count = record.get("page_count")
-                located = re.search(r"\bp(?:age)?\.?\s*(\d+)", location, re.I)
-                if not isinstance(count, int) or count < 1 or not isinstance(pages, list):
+                locations = PAGE_ANCHOR.findall(location)
+                if (
+                    not isinstance(count, int)
+                    or isinstance(count, bool)
+                    or not 1 <= count <= 10000
+                    or not isinstance(pages, list)
+                ):
                     problems.append("PDF reading requires page_count and pages_read: %s" % pid)
-                elif any(not isinstance(p, int) or not 1 <= p <= count for p in pages):
+                elif not pages or any(type(p) is not int or not 1 <= p <= count for p in pages):
                     problems.append("invalid pages_read: %s" % pid)
-                elif located and (int(located[1]) not in pages or int(located[1]) > count):
-                    problems.append("evidence page was not read or is out of range: %s" % pid)
-                elif located is None:
+                elif not locations:
                     problems.append("PDF anchor requires a page number: %s" % pid)
+                else:
+                    read_pages = set(pages)
+                    for start, end in locations:
+                        if (
+                            len(start) > 5
+                            or len(end) > 5
+                            or not 1 <= int(start) <= int(end or start) <= count
+                            or not read_pages.issuperset(range(int(start), int(end or start) + 1))
+                        ):
+                            problems.append("evidence page was not read or is out of range: %s" % pid)
             anchor_set.add((location.strip(), quote.strip()))
         anchors[pid] = anchor_set
         updated.append({**paper, "depth": depth})
@@ -225,7 +260,9 @@ def validate_session(
         "notes": len(note_ids),
         "skipped": len(skipped),
         "fulltext_read": len(fulltext_ids),
-        "abstract_only": len(note_ids - fulltext_ids),
+        "selected_passages": len(selected_passages),
+        "abstract_only": len(note_ids - fulltext_ids - selected_passages),
+        "reading_models": sorted(reading_models),
         "claim_count": len(claims),
         "validation": "structural consistency and source hashes; not entailment or truth verification",
     }

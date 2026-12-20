@@ -415,3 +415,44 @@ class Contracts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SynthesisLabel(unittest.TestCase):
+    """The --synth prompt is ours, not the user's: declare it and label it with their words."""
+
+    def _body(self, rows, title):
+        sent = []
+
+        class Fake:
+            def request(self, method, path, body=None, **kw):
+                sent.append((method, path, body))
+                return {"ok": True}
+
+        commands.synthesize(Fake(), rows, title)
+        return sent
+
+    def test_declares_generated_and_title(self):
+        import argparse
+
+        args = argparse.Namespace(target=["医疗保险", " 家庭金融  "], paper=[])
+        sent = self._body([{"id": "W1"}], commands.synthesis_title(args))
+        method, path, body = sent[0]
+        self.assertEqual((method, path), ("POST", "/ask?stream=true"))
+        self.assertTrue(body["generated"])
+        self.assertEqual(body["title"], "医疗保险 家庭金融")
+        self.assertTrue(body["question"].startswith("Use load_extractions(paper_ids="))
+
+    def test_title_sources_and_cap(self):
+        import argparse
+
+        title = commands.synthesis_title
+        self.assertEqual(title(argparse.Namespace(name=["Jane", "Doe"])), "Jane Doe")
+        self.assertEqual(title(argparse.Namespace(target=[], paper=["W1", "W2", "W3", "W4"])), "seed: W1, W2, W3")
+        self.assertEqual(title(argparse.Namespace(name=[], author_id="A9", orcid=None)), "author A9")
+        self.assertEqual(len(title(argparse.Namespace(target=["x" * 500]))), 200)
+        self.assertIsNone(title(argparse.Namespace(target=[], paper=[])))
+
+    def test_no_title_omits_key_and_empty_rows_send_nothing(self):
+        sent = self._body([{"id": "W1"}], None)
+        self.assertNotIn("title", sent[0][2])
+        self.assertEqual(self._body([], "x"), [])

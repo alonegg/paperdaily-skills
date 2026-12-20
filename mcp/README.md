@@ -39,10 +39,26 @@ which paperdaily-mcp
 
 Sign in at <https://www.paperdaily.org>, then go to **账号设置 → API
 Keys** (<https://www.paperdaily.org/account>) and issue a key. Pick the
-scopes you need — `read:digest, read:paper` cover all read tools, add
+scopes you need — `read:digest, read:paper` cover digest and paper tools, add
 `write:profile` for follow/feedback tools and `synth:ask` for
 `paperdaily_ask`. Keep the `pd_live_…` string — it is shown only once,
 and the MCP server reads it from the env on launch.
+
+### Reading sources and uploading evidence
+
+| Action | Required access |
+|---|---|
+| Look up a paper and available links with `paperdaily_get_paper` | `read:paper` |
+| Retrieve original text with the local deep-research fetcher | Public OA or separate publisher/institution access. A PaperDaily scope does not grant publisher rights. Never send the PaperDaily key to a publisher. |
+| View the private reading inbox or verify a duplicate by reading a session back | `read:reading` |
+| Claim a reading task, upload derived notes, or create a revision | `write:reading` |
+| Verify uploaded content and revise it | Both `read:reading` and `write:reading` |
+
+MCP exposes paper metadata and links. Use the deep-research scripts for local retrieval
+(`fetch_fulltext.py`) and explicit, user-approved uploads (`upload_session.py`).
+Run the latter with `--dry-run` first. Only derived analysis and short anchored excerpts go
+to the API. Full PDFs remain local. A 403 indicates insufficient access, not an empty result.
+See [the API contract](https://github.com/alonegg/paperdaily-skills/blob/master/AGENT_PROTOCOL.md) for details.
 
 ## Configure Claude Desktop
 

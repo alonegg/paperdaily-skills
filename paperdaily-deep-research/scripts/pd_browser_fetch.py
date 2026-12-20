@@ -865,7 +865,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 except json.JSONDecodeError:
                     pass
         ok = bad = 0
-        with open(report, "w", encoding="utf-8") as rep:
+        with open(report, "a", encoding="utf-8") as rep:
             for i, row in enumerate(rows, 1):
                 pid = str(row.get("id") or "paper%d" % i)
                 fpath = os.path.join(out_dir, _safe_filename(pid))

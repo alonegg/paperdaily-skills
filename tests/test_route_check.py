@@ -431,3 +431,20 @@ def test_cli_rejects_out_of_range_coverage_target() -> None:
     r = _run("--dir", str(_EXAMPLES), "--coverage-target", "1.5")
     assert r.returncode == 2  # argparse 的用法错误
     assert "coverage-target" in r.stderr
+
+
+def test_intentional_exclusion_needs_reason_and_empty_subtree(worklist_ids, taxonomy, routing):
+    node = next(n for n in taxonomy["nodes"] if n["id"] == "n1")
+    node["scope"] = "out-of-scope"
+    rows = _rows(routing)
+    for row in rows:
+        row["nodes"] = [n for n in row["nodes"] if n != "n1"] or ["n2a"]
+    no_reason = rc.run_checks(worklist_ids, taxonomy, _routing_from(rows))
+    assert any("scope_reason" in e for e in no_reason["errors"])
+    node["scope_reason"] = "Excluded by year"
+    report = rc.run_checks(worklist_ids, taxonomy, _routing_from(rows))
+    assert report["exit_code"] == rc.EXIT_OK, report["errors"]
+    assert report["coverage"] == 1
+    assert "Excluded by year" in rc.format_report(report)
+    live = rc.run_checks(worklist_ids, taxonomy, routing)
+    assert any("子树仍有论文" in e for e in live["errors"])

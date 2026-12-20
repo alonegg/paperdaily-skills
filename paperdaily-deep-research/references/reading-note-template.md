@@ -58,10 +58,11 @@
 
 **页码从哪来是这条铁律的前提**：必须用保留分页信息的方式读 PDF（Read 工具带 `pages` 参数，或 `pdftotext -layout` 数换页符 `\f`），页码一律用物理页而非印刷页。读法、降级规则、物理/印刷页基准的写法见 [deep-read-agent-prompt.md](deep-read-agent-prompt.md) §1——用丢掉分页的方式读完再回填页码，等于在编造锚点。
 
-## 三个降级标记（写在 Metadata，下游要读）
+## 阅读范围及定位标记（写在 Metadata，下游要读）
 
 | 标记 | 什么时候用 | 后果 |
 |---|---|---|
+| `selected-passages` | 只读了部分正文 | 标明已读页或章节，只写所读范围内可核对的结论 |
 | `abstract-only` | 阶段 2 没取到全文，只有摘要 | 只填摘要能确证的字段；阶段 4 回传时 depth 记为 abstract-only |
 | `anchor-degraded` | 原件无法可靠定位 | 保留局部笔记待复核；上传前提供可核对的章节全文载体或实际摘要证据 |
 | `PDF 页码基准: 物理 p.1 = 印刷 p.<N>` | 印刷页码与物理页码不一致 | 声明一次，全篇按物理页锚定 |
@@ -82,13 +83,13 @@
 - **DOI**: <DOI 或 "无">
 - **代码仓库**: <URL 或 "未开源">
 - **paper_id**: `<paper_id>`
-- **depth**: <fulltext / abstract-only；来自实际阅读记录>
+- **depth**: <fulltext / selected-passages / abstract-only；来自实际阅读记录>
 - **PDF 来源**: <本地路径或获取渠道，参见 fulltext-sources.md>
 - **全文载体**: <binary-pdf / html-fulltext / parsed-fulltext>
 - **版本**: <vor 正式发表版 / accepted 录用稿 / wp 工作论文 / preprint / alternate；
   取自 fetch_report.jsonl 的 `version` 字段，没有该字段写 unknown>
 - **读取方式**: <Read pages=1-14 / pdftotext -layout>
-- **降级标记**: <无；或按上表填写降级标记与页码基准，见「三个降级标记」>
+- **降级标记**: <无；或按上表填写降级标记与页码基准，见「阅读范围及定位标记」>
 
 ## Problem
 <一句话说清这篇论文要解决什么问题> (p.X)

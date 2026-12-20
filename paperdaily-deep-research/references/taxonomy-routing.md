@@ -236,7 +236,8 @@ python3 scripts/pd_route_check.py --dir pd-research/<slug>/ --json   # 机器可
 | `nodes` 里有未知节点 | ERROR | 最常见是写了标题而不是 id |
 | 一篇挂 >3 个节点 | ERROR | |
 | 同一 `paper_id` 多行 / 同一行重复挂同一节点 | ERROR | |
-| analytical 节点子树 0 篇（孤儿） | ERROR | |
+| 范围内 analytical 节点子树 0 篇（孤儿） | ERROR | |
+| 有意不选的章节 | 可保留空节点 | 节点加 `"scope":"out-of-scope","scope_reason":"仅研究政策实施后样本"`。理由必填，子树不得再挂论文。每个排除节点单独声明，选入论文的覆盖率要求不变。 |
 | analytical 节点只有次属论文 | WARN | 3a 不会为它派 agent |
 | analytical 节点 <2 篇 | WARN | 阶段 1.5 的收敛下限 |
 | reflective / navigational 节点 0 篇 | WARN | 允许，但确认是本意 |

@@ -1,4 +1,4 @@
-# 阅读证据与修订契约（0.7.0）
+# 阅读证据与修订契约（0.8.4）
 
 这是结构契约，不是生成真实证据的捷径。不得从下载账本批量造出“已读”记录。
 
@@ -42,6 +42,13 @@
 PDF 页码统一为物理页；fulltext 必须实际读过 1..page_count。HTML/解析全文用稳定的
 章节、表格或保留的页标记定位，carrier 为 `html-fulltext` / `parsed-fulltext`。
 无法定位的全文只保留为待复核材料，不能编页码。
+
+只读若干页或章节时，笔记和 manifest 均标为 `selected-passages`，填写 `reading_complete: false`。
+例如只读了 56 页 PDF 的第 8–9 页，填 `page_count: 56`、`pages_read: [8,9]`，
+锚点可写 `p.8 Theorem 1` 或 `pp.8-9`。分散页码拆成多个锚点。上传时，论点的 evidence
+沿用这些位置和短引。HTML 或解析正文按稳定章节定位。选段不会计入全文阅读数。
+每篇填实际阅读模型。会话来源优先采用 `PD_MODEL`，缺省时取唯一阅读模型。
+若使用了多个阅读模型或另一个合成模型，请显式填写真实合成模型。禁止填写 `unknown`。
 
 只有摘要时：保存实际摘要为 `sources/EX1.abstract.txt`，source 指向该文件并计算哈希，
 `depth` 为 `abstract-only`、carrier 为 `abstract`；锚点写 `Abstract`，不能写 PDF 页码。

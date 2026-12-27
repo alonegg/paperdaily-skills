@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.alonegg/paperdaily",
+  "title": "PaperDaily",
+  "description": "PaperDaily research papers: daily digests, paper/author search, taxonomy, follows, semantic ask.",
+  "repository": {
+    "url": "https://github.com/alonegg/paperdaily-skills",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "websiteUrl": "https://www.paperdaily.org",
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "paperdaily-mcp",
+      "version": "0.2.1",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "PAPERDAILY_API_KEY",
+          "description": "Your paperdaily API key (create one at paperdaily.org)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "PAPERDAILY_BASE_URL",
+          "description": "API base URL (default https://www.paperdaily.org)",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

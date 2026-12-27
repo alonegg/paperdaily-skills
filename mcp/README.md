@@ -1,5 +1,7 @@
 # paperdaily MCP server — quickstart
 
+<!-- mcp-name: io.github.alonegg/paperdaily -->
+
 `paperdaily-mcp` is a stdio Model Context Protocol server that exposes
 the paperdaily v1 REST API as **32 agent tools**. Drop it into Claude
 Desktop / Claude Code / Cursor / any MCP-compatible runtime and the
